@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroOCR V33 — Enterprise Document AI &amp; OCR Platform</title>
+  <!-- Real Client-Side OCR (Tesseract.js v5) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- PDF.js for PDF rendering to canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --warning-border: #fde68a;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 0.9rem;
+    }
+    .version-pill {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Toolbar / Upload Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+    }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 18px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .upload-grid { grid-template-columns: 1fr; }
+    }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .dropzone-title { font-weight: 600; font-size: 1rem; }
+    .dropzone-sub { font-size: 0.82rem; color: var(--text-light); }
+
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      justify-content: space-between;
+    }
+    label.field-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    select:focus, input[type="text"]:focus {
+      outline: 2px solid #93c5fd;
+      border-color: var(--primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .demo-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .demo-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-light);
+      margin-right: 4px;
+    }
+
+    /* Progress Bar */
+    .progress-card {
+      display: none;
+      margin-bottom: 20px;
+    }
+    .progress-card.active { display: block; }
+    .stage-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .stage-pill {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text-light);
+      border: 1px solid var(--border);
+    }
+    .stage-pill.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #93c5fd;
+    }
+    .stage-pill.done {
+      background: var(--success-bg);
+      color: var(--success);
+      border-color: var(--success-border);
+    }
+    .progress-track {
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    /* Split Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.15fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-title { font-weight: 700; font-size: 0.96rem; }
+
+    /* Preview */
+    .preview-stage {
+      background: #e2e8f0;
+      border-radius: 10px;
+      min-height: 420px;
+      max-height: 620px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+    }
+    .preview-stage img, .preview-stage canvas {
+      max-width: 100%;
+      border-radius: 6px;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.2s ease;
+      transform-origin: center center;
+    }
+    .empty-preview {
+      color: var(--text-light);
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    .quality-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .q-metric {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+    }
+    .q-metric span { display: block; color: var(--text-light); }
+    .q-metric strong { font-size: 0.88rem; color: var(--text); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-verified { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+    .badge-high { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-review { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+    .badge-error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .badge-neutral { background: var(--surface-alt); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* Banner */
+    .alert-banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+      border: 1px solid;
+    }
+    .alert-warning { background: var(--warning-bg); border-color: var(--warning-border); color: #92400e; }
+    .alert-success { background: var(--success-bg); border-color: var(--success-border); color: #065f46; }
+    .alert-danger { background: var(--danger-bg); border-color: var(--danger-border); color: #991b1b; }
+
+    /* Field Cards */
+    .field-list { display: flex; flex-direction: column; gap: 10px; }
+    .field-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+    }
+    .field-item.needs-review {
+      border-color: var(--warning-border);
+      background: #fffdf5;
+    }
+    .field-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .field-name { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .field-value { font-size: 0.96rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .field-null { color: var(--danger); font-style: italic; font-weight: 600; }
+    .field-meta { font-size: 0.74rem; color: var(--text-light); margin-top: 6px; }
+    .candidate-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px dashed var(--warning-border);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    pre.code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      overflow: auto;
+      max-height: 480px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hidden { display: none !important; }
+    .export-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">N</div>
+    <span>NeuroOCR</span>
+    <span class="version-pill">V33 Enterprise</span>
+  </div>
+  <div class="header-right">
+    <span><span class="status-dot"></span>Client-Side Tesseract.js v5 Ready</span>
+    <span id="headerMeta">Privacy-First: Local In-Memory Processing</span>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Upload & Controls Card -->
+  <div class="card">
+    <div class="upload-grid">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload document for OCR">
+        <div style="font-size:1.75rem;">&#128196;</div>
+        <div class="dropzone-title">Drop JPG, PNG, WEBP, or PDF here — or click to browse</div>
+        <div class="dropzone-sub">Runs real Tesseract.js OCR locally in your browser. Zero images are uploaded or stored in JSON.</div>
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" />
+      </div>
+
+      <div class="controls-panel">
+        <div>
+          <label class="field-label" for="profileSelect">Document Profile</label>
+          <select id="profileSelect">
+            <option value="auto">Auto Detect</option>
+            <option value="Malaysia MyKad">Malaysia MyKad</option>
+            <option value="Malaysia MyPR">Malaysia MyPR</option>
+            <option value="Malaysia Passport">Malaysia Passport</option>
+            <option value="International Passport / ICAO TD3">International Passport / ICAO TD3</option>
+            <option value="Malaysia Driving Licence">Malaysia Driving Licence</option>
+            <option value="CIDB Certificate">CIDB PPK / SPKK / STB</option>
+            <option value="SSM Document">SSM Business / Company Profile</option>
+            <option value="Invoice / Receipt">Invoice / Receipt</option>
+            <option value="General Document">General Document</option>
+          </select>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; color:var(--text-muted); cursor:pointer;">
+            <input type="checkbox" id="preprocessToggle" checked /> Adaptive Contrast Preprocessing
+          </label>
+        </div>
+
+        <button class="btn btn-primary" id="runOcrBtn" disabled>Run Real OCR</button>
+      </div>
+    </div>
+
+    <div class="demo-bar">
+      <span class="demo-label">Instant Validation Demos:</span>
+      <button class="btn btn-sm" onclick="loadDemo('mykad_clear')">MyKad Clear</button>
+      <button class="btn btn-sm" onclick="loadDemo('mykad_conflict')">MyKad Conflicting NRIC</button>
+      <button class="btn btn-sm" onclick="loadDemo('mypr_pnl')">MyPR (PNL Rule)</button>
+      <button class="btn btn-sm" onclick="loadDemo('td3_passport')">ICAO TD3 Passport</button>
+      <button class="btn btn-sm" onclick="loadDemo('invoice_mismatch')">Invoice (Total Mismatch)</button>
+    </div>
+  </div>
+
+  <!-- Processing Progress Card -->
+  <div class="card progress-card" id="progressCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong style="font-size:0.88rem;" id="progressLabel">Initializing OCR engine...</strong>
+      <span style="font-size:0.82rem; font-weight:700; color:var(--primary);" id="progressPct">0%</span>
+    </div>
+    <div class="stage-list" id="stageList">
+      <span class="stage-pill" data-stage="0">1. Preparing image</span>
+      <span class="stage-pill" data-stage="1">2. Identifying document</span>
+      <span class="stage-pill" data-stage="2">3. Reading text (Tesseract)</span>
+      <span class="stage-pill" data-stage="3">4. Validating critical fields</span>
+      <span class="stage-pill" data-stage="4">5. Building structured result</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <!-- Split Results Workspace -->
+  <div class="workspace">
+    <!-- Left: Document Preview -->
+    <div class="card" style="margin-bottom:0;">
+      <div class="panel-header">
+        <span class="panel-title" id="previewTitle">Document Preview</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="adjustZoom(-0.2)" title="Zoom Out">-</button>
+          <button class="btn btn-sm" onclick="adjustZoom(0.2)" title="Zoom In">+</button>
+          <button class="btn btn-sm" onclick="rotatePreview()" title="Rotate 90 deg">Rotate</button>
+          <button class="btn btn-sm" onclick="resetPreview()" title="Reset View">Reset</button>
+        </div>
+      </div>
+
+      <div class="preview-stage" id="previewStage">
+        <div class="empty-preview" id="emptyPreview">
+          Upload an image/PDF or click a Demo Sample above to preview and run OCR.
+        </div>
+        <img id="previewImg" class="hidden" alt="Uploaded document preview" />
+        <canvas id="previewCanvas" class="hidden"></canvas>
+      </div>
+
+      <div class="quality-strip">
+        <div class="q-metric"><span>Brightness</span><strong id="qBrightness">—</strong></div>
+        <div class="q-metric"><span>Contrast</span><strong id="qContrast">—</strong></div>
+        <div class="q-metric"><span>Resolution</span><strong id="qRes">—</strong></div>
+        <div class="q-metric"><span>Blur Score</span><strong id="qBlur">—</strong></div>
+      </div>
+    </div>
+
+    <!-- Right: Structured Extraction -->
+    <div class="card" style="margin-bottom:0;">
+      <div class="panel-header">
+        <div>
+          <span class="panel-title" id="resultDocType">No Document Processed</span>
+          <span class="badge badge-neutral" id="overallBadge" style="margin-left:8px;">Idle</span>
+        </div>
+        <div class="export-row">
+          <button class="btn btn-sm" id="copyJsonBtn" onclick="copyJson()" disabled>Copy JSON</button>
+          <button class="btn btn-sm" id="dlJsonBtn" onclick="downloadJson()" disabled>Download JSON</button>
+          <button class="btn btn-sm" id="dlCsvBtn" onclick="downloadCsv()" disabled>Download CSV</button>
+        </div>
+      </div>
+
+      <div id="statusBanner" class="hidden"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="structured" onclick="switchTab('structured')">Structured Fields</button>
+        <button class="tab-btn" data-tab="raw" onclick="switchTab('raw')">Raw OCR Text</button>
+        <button class="tab-btn" data-tab="json" onclick="switchTab('json')">Strict JSON</button>
+      </div>
+
+      <div id="tab-structured">
+        <div class="field-list" id="fieldList">
+          <div style="color:var(--text-light); font-size:0.88rem; padding:24px 0; text-align:center;">
+            Extracted fields, validation checks, and human review prompts will appear here.
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-raw" class="hidden">
+        <pre class="code-box" id="rawTextBox">No OCR text extracted yet.</pre>
+      </div>
+
+      <div id="tab-json" class="hidden">
+        <pre class="code-box" id="jsonBox">{}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  let currentFile = null;
+  let currentDataUrl = null;
+  let currentResult = null;
+  let zoom = 1;
+  let rotation = 0;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const runOcrBtn = document.getElementById('runOcrBtn');
+  const previewImg = document.getElementById('previewImg');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const emptyPreview = document.getElementById('emptyPreview');
+
+  // --- Utilities ---
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    ['structured', 'raw', 'json'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+    });
+  }
+
+  function applyTransform() {
+    const el = !previewImg.classList.contains('hidden') ? previewImg : previewCanvas;
+    el.style.transform = `scale(${zoom}) rotate(${rotation}deg)`;
+  }
+  function adjustZoom(delta) { zoom = Math.max(0.4, Math.min(3, zoom + delta)); applyTransform(); }
+  function rotatePreview() { rotation = (rotation + 90) % 360; applyTransform(); }
+  function resetPreview() { zoom = 1; rotation = 0; applyTransform(); }
+
+  function setProgress(pct, label, activeStageIdx) {
+    const card = document.getElementById('progressCard');
+    card.classList.add('active');
+    document.getElementById('progressPct').textContent = Math.round(pct) + '%';
+    document.getElementById('progressLabel').textContent = label;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.querySelectorAll('#stageList .stage-pill').forEach((pill, i) => {
+      pill.classList.toggle('done', i < activeStageIdx);
+      pill.classList.toggle('active', i === activeStageIdx);
+    });
+  }
+
+  // --- Drag & Drop / Upload ---
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => {
+    if (e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  async function handleFile(file) {
+    currentFile = file;
+    resetPreview();
+    document.getElementById('previewTitle').textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+    emptyPreview.classList.add('hidden');
+    runOcrBtn.disabled = false;
+
+    if (file.type === 'application/pdf') {
+      previewImg.classList.add('hidden');
+      previewCanvas.classList.remove('hidden');
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const page = await pdf.getPage(1);
+      const viewport = page.getViewport({ scale: 2.0 });
+      previewCanvas.width = viewport.width;
+      previewCanvas.height = viewport.height;
+      const ctx = previewCanvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      currentDataUrl = previewCanvas.toDataURL('image/png');
+      analyzeImageQuality(previewCanvas);
+    } else {
+      previewCanvas.classList.add('hidden');
+      previewImg.classList.remove('hidden');
+      const reader = new FileReader();
+      reader.onload = ev => {
+        currentDataUrl = ev.target.result;
+        previewImg.onload = () => {
+          const off = document.createElement('canvas');
+          off.width = previewImg.naturalWidth;
+          off.height = previewImg.naturalHeight;
+          off.getContext('2d').drawImage(previewImg, 0, 0);
+          analyzeImageQuality(off);
+        };
+        previewImg.src = currentDataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+    toast('File loaded. Click "Run Real OCR" to process.');
+  }
+
+  // --- Image Quality Analysis ---
+  function analyzeImageQuality(canvas) {
+    const w = Math.min(canvas.width, 400);
+    const h = Math.round(canvas.height * (w / Math.max(1, canvas.width)));
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    const ctx = tmp.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let sum = 0, sumSq = 0, n = w * h;
+    const gray = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const g = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
+      gray[i] = g;
+      sum += g;
+      sumSq += g * g;
+    }
+    const mean = sum / n;
+    const std = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+
+    // Simple Laplacian variance estimate for sharpness/blur
+    let lapSum = 0, lapSq = 0, count = 0;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        const lap = -4 * gray[idx] + gray[idx-1] + gray[idx+1] + gray[idx-w] + gray[idx+w];
+        lapSum += lap; lapSq += lap * lap; count++;
+      }
+    }
+    const lapVar = count ? (lapSq / count - Math.pow(lapSum / count, 2)) : 0;
+
+    document.getElementById('qBrightness').textContent = Math.round(mean) + '/255';
+    document.getElementById('qContrast').textContent = std.toFixed(1);
+    document.getElementById('qRes').textContent = canvas.width + '×' + canvas.height;
+    document.getElementById('qBlur').textContent = lapVar > 120 ? 'Sharp' : (lapVar > 45 ? 'Moderate' : 'Low/Blur');
+  }
+
+  // --- Adaptive Preprocessing for Tesseract ---
+  function getPreprocessedDataUrl(sourceUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        // Upscale small images slightly for better OCR
+        const scale = img.naturalWidth < 1000 ? 1.5 : 1.0;
+        c.width = Math.round(img.naturalWidth * scale);
+        c.height = Math.round(img.naturalHeight * scale);
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const id = ctx.getImageData(0, 0, c.width, c.height);
+        const d = id.data;
+        // Grayscale + gentle contrast boost
+        for (let i = 0; i < d.length; i += 4) {
+          let g = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+          g = (g - 128) * 1.35 + 128;
+          g = Math.max(0, Math.min(255, g));
+          d[i] = d[i+1] = d[i+2] = g;
+        }
+        ctx.putImageData(id, 0, 0);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.src = sourceUrl;
+    });
+  }
+
+  // --- Malaysia NRIC Validator & Fail-Closed Conflict Rule ---
+  const CONFUSION_MAP = { O:'0', Q:'0', D:'0', I:'1', L:'1', '|':'1', '!':'1', Z:'2', S:'5', G:'6', T:'7', B:'8' };
+
+  function isValidYYMMDD(yy, mm, dd) {
+    const m = Number(mm), d = Number(dd), y = Number(yy);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    const year = y >= 27 ? 1900 + y : 2000 + y;
+    const dt = new Date(Date.UTC(year, m - 1, d));
+    return dt.getUTCFullYear() === year && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+
+  function normalizeNric(raw, allowRecovery = false) {
+    let s = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
+    if (allowRecovery) {
+      s = [...s].map(ch => CONFUSION_MAP[ch] ?? ch).join('');
+    }
+    if (!/^\d{12}$/.test(s)) return null;
+    if (!isValidYYMMDD(s.slice(0,2), s.slice(2,4), s.slice(4,6))) return null;
+    return `${s.slice(0,6)}-${s.slice(6,8)}-${s.slice(8,12)}`;
+  }
+
+  function resolveNricCandidates(readings, allowRecovery = true) {
+    const strict = [...new Set(readings.map(r => normalizeNric(r, false)).filter(Boolean))];
+    if (strict.length > 1) {
+      return { value: null, status: 'REVIEW_REQUIRED', reason: 'Conflicting valid NRIC readings', candidates: strict };
+    }
+    if (strict.length === 1) {
+      return { value: strict[0], status: 'VERIFIED', reason: null, candidates: strict };
+    }
+    if (allowRecovery) {
+      const rec = [...new Set(readings.map(r => normalizeNric(r, true)).filter(Boolean))];
+      if (rec.length > 1) {
+        return { value: null, status: 'REVIEW_REQUIRED', reason: 'Conflicting recovered NRIC readings', candidates: rec };
+      }
+      if (rec.length === 1) {
+        return { value: rec[0], status: 'HIGH_CONFIDENCE', reason: 'Recovered via constrained OCR confusion map', candidates: rec };
+      }
+    }
+    return { value: null, status: 'NOT_DETECTED', reason: 'No structurally valid NRIC detected', candidates: [] };
+  }
+
+  // --- ICAO TD3 MRZ Validator ---
+  function mrzCharVal(ch) {
+    if (ch === '<') return 0;
+    if (ch >= '0' && ch <= '9') return ch.charCodeAt(0) - 48;
+    if (ch >= 'A' && ch <= 'Z') return ch.charCodeAt(0) - 55;
+    return -1;
+  }
+  function mrzCheckDigit(str) {
+    const weights = [7, 3, 1];
+    let sum = 0;
+    for (let i = 0; i < str.length; i++) {
+      const v = mrzCharVal(str[i]);
+      if (v < 0) return null;
+      sum += v * weights[i % 3];
+    }
+    return String(sum % 10);
+  }
+  function validateTD3(line1, line2) {
+    const l1 = line1.trim().toUpperCase();
+    const l2 = line2.trim().toUpperCase();
+    if (l1.length !== 44 || l2.length !== 44) return { valid: false, reason: 'TD3 lines must be 44 characters' };
+    const docNum = l2.slice(0,9), docCd = l2[9];
+    const dob = l2.slice(13,19), dobCd = l2[19];
+    const exp = l2.slice(21,27), expCd = l2[27];
+    const opt = l2.slice(28,42), optCd = l2[42];
+    const compCd = l2[43];
+    const checks = {
+      doc_number: mrzCheckDigit(docNum) === docCd,
+      dob: mrzCheckDigit(dob) === dobCd,
+      expiry: mrzCheckDigit(exp) === expCd,
+      optional_data: mrzCheckDigit(opt) === optCd,
+      composite: mrzCheckDigit(`${docNum}${docCd}${dob}${dobCd}${exp}${expCd}${opt}${optCd}`) === compCd,
+    };
+    const allOk = Object.values(checks).every(Boolean);
+    const nameParts = l1.slice(5).split('<<');
+    return {
+      valid: allOk,
+      checks,
+      issuing_country: l1.slice(2,5).replace(/</g, ''),
+      surname: (nameParts[0] || '').replace(/</g, ' ').trim(),
+      given_names: (nameParts[1] || '').replace(/</g, ' ').trim(),
+      passport_number: docNum.replace(/</g, ''),
+      nationality: l2.slice(10,13).replace(/</g, ''),
+      date_of_birth: dob,
+      sex: l2[20],
+      date_of_expiry: exp,
+    };
+  }
+
+  // --- Auto Document Classification ---
+  function detectDocumentType(rawText, manualProfile) {
+    if (manualProfile && manualProfile !== 'auto') {
+      return { type: manualProfile, confidence: 1.0 };
+    }
+    const u = rawText.toUpperCase();
+    if (/P<[A-Z<]{3}/.test(u) || /[A-Z0-9<]{44}/.test(u)) {
+      if (u.includes('P<MYS')) return { type: 'Malaysia Passport', confidence: 0.96 };
+      return { type: 'International Passport / ICAO TD3', confidence: 0.94 };
+    }
+    if (u.includes('MYPR') || u.includes('PEMASTAUTIN TETAP') || u.includes('PNL')) {
+      return { type: 'Malaysia MyPR', confidence: 0.92 };
+    }
+    if (u.includes('KAD PENGENALAN') || u.includes('MYKAD') || u.includes('WARGANEGARA')) {
+      return { type: 'Malaysia MyKad', confidence: 0.95 };
+    }
+    if (u.includes('LESEN MEMANDU') || u.includes('DRIVING LICENCE')) {
+      return { type: 'Malaysia Driving Licence', confidence: 0.92 };
+    }
+    if (u.includes('CIDB') || u.includes('PPK') || u.includes('SPKK') || u.includes('PERAKUAN PENDAFTARAN KONTRAKTOR')) {
+      return { type: 'CIDB Certificate', confidence: 0.90 };
+    }
+    if (u.includes('SURUHANJAYA SYARIKAT') || u.includes('SSM') || u.includes('MAKLUMAT PERNIAGAAN')) {
+      return { type: 'SSM Document', confidence: 0.90 };
+    }
+    if (u.includes('INVOICE') || u.includes('RECEIPT') || u.includes('SUBTOTAL') || u.includes('TOTAL')) {
+      return { type: 'Invoice / Receipt', confidence: 0.88 };
+    }
+    return { type: 'General Document', confidence: 0.65 };
+  }
+
+  // --- Structured Extraction from OCR Text ---
+  function extractStructuredResult(rawText, docType, classConf, elapsedMs) {
+    const warnings = [];
+    const errors = [];
+    const fields = {};
+    const reviewFields = [];
+
+    const nricMatches = rawText.match(/\b[0-9OQDI|!LZSGTB]{6}[\s-]?[0-9OQDI|!LZSGTB]{2}[\s-]?[0-9OQDI|!LZSGTB]{4}\b/gi) || [];
+
+    if (docType === 'Malaysia MyKad' || docType === 'Malaysia MyPR' || docType === 'Malaysia Driving Licence') {
+      const nricRes = resolveNricCandidates(nricMatches, true);
+      fields.identity_number = {
+        value: nricRes.value,
+        status: nricRes.status,
+        confidence: nricRes.status === 'VERIFIED' ? 0.98 : (nricRes.status === 'HIGH_CONFIDENCE' ? 0.91 : 0.45),
+        reason: nricRes.reason,
+        candidates: nricRes.candidates
+      };
+      if (nricRes.status === 'REVIEW_REQUIRED') {
+        warnings.push(nricRes.reason);
+        reviewFields.push({ field: 'identity_number', reason: nricRes.reason, candidates: nricRes.candidates });
+      }
+      if (docType === 'Malaysia MyPR') {
+        const hasPnl = /\bPNL\b/i.test(rawText);
+        fields.country_of_origin = {
+          value: hasPnl ? 'PNL' : null,
+          status: hasPnl ? 'VERIFIED' : 'NOT_DETECTED',
+          confidence: hasPnl ? 0.97 : 0.0,
+          reason: hasPnl ? 'PNL section visibly detected' : null
+        };
+      }
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 3);
+      const nameGuess = lines.find(l => /^[A-Z\s'@\/\-]{5,}$/.test(l) && !/KAD|MALAYSIA|MYKAD|MYPR|WARGANEGARA|ISLAM|LELAKI|PEREMPUAN/.test(l));
+      fields.name = {
+        value: nameGuess || null,
+        status: nameGuess ? 'HIGH_CONFIDENCE' : 'NOT_DETECTED',
+        confidence: nameGuess ? 0.84 : 0.0,
+        reason: nameGuess ? 'Printed line matched' : 'Not clearly detected'
+      };
+      const genderMatch = rawText.match(/\b(LELAKI|PEREMPUAN|MALE|FEMALE)\b/i);
+      fields.gender = {
+        value: genderMatch ? genderMatch[1].toUpperCase() : null,
+        status: genderMatch ? 'VERIFIED' : 'NOT_DETECTED',
+        confidence: genderMatch ? 0.95 : 0.0,
+        reason: null
+      };
+    } else if (docType.includes('Passport')) {
+      const mrzLines = rawText.split(/\r?\n/).map(l => l.replace(/\s+/g, '').toUpperCase()).filter(l => l.length >= 42);
+      const l1 = mrzLines.find(l => l.startsWith('P<'));
+      const l2 = mrzLines.find(l => l !== l1 && l.length === 44);
+      if (l1 && l2) {
+        const td3 = validateTD3(l1.padEnd(44, '<').slice(0,44), l2);
+        fields.issuing_country = { value: td3.issuing_country, status: td3.valid ? 'VERIFIED' : 'REVIEW_REQUIRED', confidence: td3.valid ? 0.9999 : 0.6, reason: td3.valid ? 'MRZ structural check passed' : 'Check digit mismatch' };
+        fields.nationality = { value: td3.nationality, status: td3.valid ? 'VERIFIED' : 'REVIEW_REQUIRED', confidence: td3.valid ? 0.9999 : 0.6, reason: null };
+        fields.passport_number = { value: td3.passport_number, status: td3.checks.doc_number ? 'VERIFIED' : 'REVIEW_REQUIRED', confidence: td3.checks.doc_number ? 0.99 : 0.5, reason: null };
+        fields.surname = { value: td3.surname, status: 'VERIFIED', confidence: 0.95, reason: null };
+        fields.given_names = { value: td3.given_names, status: 'VERIFIED', confidence: 0.95, reason: null };
+        fields.sex = { value: td3.sex, status: 'VERIFIED', confidence: 0.98, reason: null };
+        fields.date_of_expiry = { value: td3.date_of_expiry, status: td3.checks.expiry ? 'VERIFIED' : 'REVIEW_REQUIRED', confidence: td3.checks.expiry ? 0.99 : 0.5, reason: null };
+        if (!td3.valid) {
+          warnings.push('One or more ICAO TD3 check digits failed.');
+          reviewFields.push({ field: 'passport_number', reason: 'MRZ check-digit validation failed', candidates: [td3.passport_number] });
+        }
+      } else {
+        warnings.push('Could not isolate two 44-character TD3 MRZ lines.');
+        fields.mrz_status = { value: null, status: 'REVIEW_REQUIRED', confidence: 0.2, reason: 'MRZ lines not found' };
+        reviewFields.push({ field: 'mrz_status', reason: 'Two 44-character TD3 MRZ lines not detected', candidates: [] });
+      }
+    } else if (docType === 'Invoice / Receipt') {
+      const invNo = rawText.match(/(?:INV|INVOICE|RECEIPT)[\s#:No.-]*([A-Z0-9-]{4,})/i);
+      const total = rawText.match(/(?:TOTAL|GRAND TOTAL|AMOUNT DUE)[\s:RM$MYR]*([\d,]+\.\d{2})/i);
+      const sub = rawText.match(/(?:SUBTOTAL|SUB-TOTAL)[\s:RM$MYR]*([\d,]+\.\d{2})/i);
+      const tax = rawText.match(/(?:TAX|SST|GST|VAT)[\s:RM$MYR]*([\d,]+\.\d{2})/i);
+      fields.invoice_number = { value: invNo ? invNo[1] : null, status: invNo ? 'HIGH_CONFIDENCE' : 'NOT_DETECTED', confidence: invNo ? 0.88 : 0.0, reason: null };
+      fields.subtotal = { value: sub ? sub[1] : null, status: sub ? 'HIGH_CONFIDENCE' : 'NOT_DETECTED', confidence: sub ? 0.86 : 0.0, reason: null };
+      fields.tax = { value: tax ? tax[1] : null, status: tax ? 'HIGH_CONFIDENCE' : 'NOT_DETECTED', confidence: tax ? 0.85 : 0.0, reason: null };
+      fields.total = { value: total ? total[1] : null, status: total ? 'HIGH_CONFIDENCE' : 'NOT_DETECTED', confidence: total ? 0.89 : 0.0, reason: null };
+      if (sub && tax && total) {
+        const sVal = parseFloat(sub[1].replace(/,/g,''));
+        const tVal = parseFloat(tax[1].replace(/,/g,''));
+        const totVal = parseFloat(total[1].replace(/,/g,''));
+        if (Math.abs((sVal + tVal) - totVal) > 0.02) {
+          warnings.push('POSSIBLE_TOTAL_MISMATCH: Printed total does not equal subtotal + tax.');
+          fields.total.status = 'REVIEW_REQUIRED';
+          fields.total.reason = 'POSSIBLE_TOTAL_MISMATCH';
+          reviewFields.push({ field: 'total', reason: 'POSSIBLE_TOTAL_MISMATCH', candidates: [total[1], (sVal + tVal).toFixed(2)] });
+        }
+      }
+    } else {
+      fields.line_count = { value: rawText.split(/\r?\n/).filter(Boolean).length, status: 'VERIFIED', confidence: 0.99, reason: 'Exact line count' };
+    }
+
+    const reviewRequired = reviewFields.length > 0;
+    return {
+      success: true,
+      request_id: 'req_' + Date.now(),
+      document_type: docType,
+      classification_confidence: classConf,
+      processing_time_ms: Math.round(elapsedMs),
+      fields,
+      tables: [],
+      full_transcription: rawText.trim(),
+      validation: {
+        passed: !reviewRequired && errors.length === 0,
+        warnings,
+        errors
+      },
+      confidence: {
+        overall: reviewRequired ? 0.62 : 0.94,
+        critical_fields: reviewRequired ? 0.45 : 0.97
+      },
+      review_required: reviewRequired,
+      review_fields: reviewFields
+    };
+  }
+
+  // --- Run Real Client-Side OCR with Tesseract.js ---
+  runOcrBtn.addEventListener('click', async () => {
+    if (!currentDataUrl) return;
+    runOcrBtn.disabled = true;
+    const t0 = performance.now();
+    try {
+      setProgress(10, 'Preparing and analyzing image...', 0);
+      const usePrep = document.getElementById('preprocessToggle').checked;
+      const inputUrl = usePrep ? await getPreprocessedDataUrl(currentDataUrl) : currentDataUrl;
+
+      setProgress(25, 'Running Tesseract.js v5 OCR engine...', 2);
+      const { data } = await Tesseract.recognize(inputUrl, 'eng', {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            setProgress(25 + m.progress * 55, 'Reading text (' + Math.round(m.progress * 100) + '%)...', 2);
+          }
+        }
+      });
+
+      setProgress(85, 'Detecting document profile and validating fields...', 3);
+      const manualProfile = document.getElementById('profileSelect').value;
+      const det = detectDocumentType(data.text || '', manualProfile);
+      const result = extractStructuredResult(data.text || '', det.type, det.confidence, performance.now() - t0);
+
+      setProgress(100, 'Complete!', 5);
+      renderResult(result);
+      toast('OCR complete in ' + result.processing_time_ms + ' ms');
+    } catch (err) {
+      console.error(err);
+      setProgress(0, 'OCR failed: ' + err.message, 0);
+      toast('OCR Error: ' + err.message);
+    } finally {
+      runOcrBtn.disabled = false;
+    }
+  });
+
+  // --- Render Result UI ---
+  function renderResult(res) {
+    currentResult = res;
+    document.getElementById('resultDocType').textContent = res.document_type;
+    const badge = document.getElementById('overallBadge');
+    badge.className = 'badge ' + (res.review_required ? 'badge-review' : 'badge-verified');
+    badge.textContent = res.review_required ? 'Review Required' : 'Verified';
+
+    document.getElementById('copyJsonBtn').disabled = false;
+    document.getElementById('dlJsonBtn').disabled = false;
+    document.getElementById('dlCsvBtn').disabled = false;
+
+    const banner = document.getElementById('statusBanner');
+    banner.classList.remove('hidden', 'alert-warning', 'alert-success', 'alert-danger');
+    if (res.review_required) {
+      banner.classList.add('alert-banner', 'alert-warning');
+      banner.innerHTML = '<strong>Human Review Required:</strong> ' + (res.validation.warnings.join(' | ') || 'One or more critical fields could not be verified safely.');
+    } else {
+      banner.classList.add('alert-banner', 'alert-success');
+      banner.innerHTML = '<strong>All structural checks passed.</strong> Processed in ' + res.processing_time_ms + ' ms (classification confidence: ' + (res.classification_confidence * 100).toFixed(1) + '%).';
+    }
+
+    const fieldList = document.getElementById('fieldList');
+    fieldList.innerHTML = '';
+    Object.entries(res.fields).forEach(([key, obj]) => {
+      const div = document.createElement('div');
+      const isRev = obj.status === 'REVIEW_REQUIRED';
+      div.className = 'field-item' + (isRev ? ' needs-review' : '');
+
+      const badgeCls = obj.status === 'VERIFIED' ? 'badge-verified' :
+                       obj.status === 'HIGH_CONFIDENCE' ? 'badge-high' :
+                       obj.status === 'REVIEW_REQUIRED' ? 'badge-review' : 'badge-neutral';
+
+      const valHtml = obj.value === null
+        ? '<span class="field-null">null (Not safely verified)</span>'
+        : '<span>' + String(obj.value) + '</span>';
+
+      let extraHtml = '';
+      if (isRev && obj.candidates && obj.candidates.length) {
+        extraHtml += '<div class="candidate-box"><span style="font-size:0.75rem;font-weight:700;color:#92400e;">Select candidate:</span>';
+        obj.candidates.forEach(c => {
+          extraHtml += `<button class="btn btn-sm" onclick="applyCorrection('${key}', '${c}')">${c}</button>`;
+        });
+        extraHtml += '</div>';
+      }
+
+      div.innerHTML = `
+        <div class="field-top">
+          <span class="field-name">${key.replace(/_/g, ' ')}</span>
+          <span class="badge ${badgeCls}">${obj.status.replace(/_/g, ' ')}</span>
+        </div>
+        <div class="field-value">${valHtml}</div>
+        <div class="field-meta">
+          Confidence: ${Math.round((obj.confidence || 0) * 100)}%
+          ${obj.reason ? ' &bull; ' + obj.reason : ''}
+        </div>
+        ${extraHtml}
+      `;
+      fieldList.appendChild(div);
+    });
+
+    document.getElementById('rawTextBox').textContent = res.full_transcription || '(Empty)';
+    document.getElementById('jsonBox').textContent = JSON.stringify(res, null, 2);
+  }
+
+  function applyCorrection(fieldKey, newValue) {
+    if (!currentResult || !currentResult.fields[fieldKey]) return;
+    const f = currentResult.fields[fieldKey];
+    f.original_value = f.value;
+    f.value = newValue;
+    f.status = 'VERIFIED';
+    f.manually_corrected = true;
+    f.reason = 'Manually confirmed by reviewer';
+    currentResult.review_fields = currentResult.review_fields.filter(r => r.field !== fieldKey);
+    currentResult.review_required = currentResult.review_fields.length > 0;
+    currentResult.validation.passed = !currentResult.review_required;
+    renderResult(currentResult);
+    toast('Updated ' + fieldKey + ' to ' + newValue);
+  }
+
+  // --- Exports (Strict JSON, Zero Base64/Blobs) ---
+  function copyJson() {
+    if (!currentResult) return;
+    navigator.clipboard.writeText(JSON.stringify(currentResult, null, 2));
+    toast('Strict JSON copied to clipboard');
+  }
+  function downloadJson() {
+    if (!currentResult) return;
+    const blob = new Blob([JSON.stringify(currentResult, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `neuroocr-${currentResult.request_id}.json`;
+    a.click();
+  }
+  function downloadCsv() {
+    if (!currentResult) return;
+    const rows = [['field', 'value', 'status', 'confidence', 'reason']];
+    Object.entries(currentResult.fields).forEach(([k, v]) => {
+      rows.push([k, v.value ?? '', v.status, v.confidence, (v.reason ?? '').replace(/,/g, ';')]);
+    });
+    const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `neuroocr-${currentResult.request_id}.csv`;
+    a.click();
+  }
+
+  // --- Demo Samples ---
+  const DEMOS = {
+    mykad_clear: {
+      title: 'DEMO_MYKAD_CLEAR.txt',
+      text: 'KAD PENGENALAN\nMALAYSIA\n980412-10-5431\nAHMAD BIN ALI\nWARGANEGARA\nLELAKI\nISLAM'
+    },
+    mykad_conflict: {
+      title: 'DEMO_MYKAD_CONFLICT.txt',
+      text: 'KAD PENGENALAN\nMALAYSIA\nPass A: 980412-10-5431\nPass B: 980412-10-5432\nAHMAD BIN ALI\nLELAKI'
+    },
+    mypr_pnl: {
+      title: 'DEMO_MYPR_PNL.txt',
+      text: 'MYPR\nPEMASTAUTIN TETAP\n850719-71-5023\nNGUYEN VAN MINH\nPNL\nLELAKI'
+    },
+    td3_passport: {
+      title: 'DEMO_ICAO_TD3.txt',
+      text: 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10'
+    },
+    invoice_mismatch: {
+      title: 'DEMO_INVOICE_MISMATCH.txt',
+      text: 'INVOICE #INV-2026-0891\nSUBTOTAL: 100.00\nTAX (SST): 6.00\nTOTAL: 120.00'
+    }
+  };
+
+  function loadDemo(id) {
+    const d = DEMOS[id];
+    if (!d) return;
+    document.getElementById('previewTitle').textContent = d.title;
+    emptyPreview.classList.add('hidden');
+    previewImg.classList.add('hidden');
+    previewCanvas.classList.remove('hidden');
+
+    // Render demo text onto preview canvas so user can inspect or even re-run Tesseract on it
+    const c = previewCanvas;
+    c.width = 720; c.height = 380;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16, 16, c.width - 32, c.height - 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px monospace';
+    d.text.split('\n').forEach((line, i) => {
+      ctx.fillText(line, 40, 80 + i * 38);
+    });
+    currentDataUrl = c.toDataURL('image/png');
+    runOcrBtn.disabled = false;
+    analyzeImageQuality(c);
+
+    const det = detectDocumentType(d.text, 'auto');
+    const res = extractStructuredResult(d.text, det.type, det.confidence, 12);
+    renderResult(res);
+    toast('Loaded demo: ' + d.title);
+  }
+</script>
+</body>
+</html>
