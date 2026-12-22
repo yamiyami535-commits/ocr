@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroOCR V33 — Enterprise Document AI &amp; OCR Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          boxShadow: {
+            card: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)',
+            elevated: '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .preview-grid {
+      background-color: #f1f5f9;
+      background-image:
+        linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+        linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .bbox-highlight {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .step-pulse {
+      animation: pulseRing 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container (No alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 1. Enterprise Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand / Logo -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 3H5a2 2 0 00-2 2v2m14-4h2a2 2 0 012 2v2M7 21H5a2 2 0 01-2-2v-2m14 4h2a2 2 0 002-2v-2M7 12h10M9 8h6M9 16h6" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 tracking-tight text-base sm:text-lg truncate">NeuroOCR</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">V33</span>
+          </div>
+          <p class="text-[11px] font-medium text-slate-500 hidden sm:block truncate">Enterprise Document AI &amp; OCR Workspace</p>
+        </div>
+      </div>
+
+      <!-- Center / Right Controls -->
+      <div class="flex items-center gap-3 sm:gap-5">
+        <!-- System Status Indicator -->
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="system-status-text">System Ready</span>
+        </div>
+
+        <!-- Debug Mode Toggle -->
+        <label class="flex items-center gap-2.5 cursor-pointer select-none" title="Toggle Audit / Debug Mode">
+          <span class="text-xs font-medium text-slate-600 hidden sm:inline">Debug Mode</span>
+          <button
+            id="debug-toggle-btn"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="Toggle Debug Mode"
+            class="relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            <span id="debug-toggle-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+          </button>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 flex flex-col gap-5">
+
+    <!-- Top Control Strip: Upload + Profile Selector + Sample Demos -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-card p-4 sm:p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- 2. Main Drag & Drop Upload Zone -->
+        <div class="lg:col-span-7 flex flex-col">
+          <div
+            id="drop-zone"
+            tabindex="0"
+            role="button"
+            aria-label="Upload document area"
+            class="flex-1 relative group border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 rounded-xl p-4 sm:p-5 transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4 text-center sm:text-left"
+          >
+            <input id="file-input" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" />
+            <div class="w-12 h-12 rounded-xl bg-slate-100 group-hover:bg-indigo-100 text-slate-600 group-hover:text-indigo-600 flex items-center justify-center transition-colors shrink-0">
+              <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-slate-800">
+                Drop documents here, or <span class="text-indigo-600 underline decoration-indigo-300 underline-offset-2">browse files</span>
+              </p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Supports <span class="font-medium text-slate-600">JPG, JPEG, PNG, WEBP, PDF</span> &bull; Multi-file batch queue enabled
+              </p>
+              <!-- File Metadata Pill Bar -->
+              <div id="active-file-meta" class="hidden mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-medium">
+                <span id="meta-filename" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[200px]"></span>
+                <span id="meta-filesize" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200"></span>
+                <span id="meta-dimensions" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200"></span>
+                <span id="meta-profile" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Profile Selector & Action Controls -->
+        <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+          <div>
+            <label for="profile-selector" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Document Profile <span class="font-normal normal-case text-slate-400">(Manual overrides auto-detect)</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <select
+                id="profile-selector"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              >
+                <option value="auto">Auto Detect (Recommended)</option>
+                <optgroup label="Malaysian Identity Documents">
+                  <option value="malaysia_mykad_front">Malaysia MyKad (Front)</option>
+                  <option value="malaysia_mykad_back">Malaysia MyKad (Back)</option>
+                  <option value="malaysia_mypr">Malaysia MyPR</option>
+                  <option value="malaysia_passport">Malaysia Passport</option>
+                  <option value="malaysia_driving_licence">Malaysia Driving Licence</option>
+                </optgroup>
+                <optgroup label="International Identity Documents">
+                  <option value="icao_td3_passport">International Passport / ICAO TD3</option>
+                </optgroup>
+                <optgroup label="CIDB Documents">
+                  <option value="cidb_ppk">CIDB PPK</option>
+                  <option value="cidb_spkk">CIDB SPKK</option>
+                  <option value="cidb_stb">CIDB STB</option>
+                </optgroup>
+                <optgroup label="SSM Documents">
+                  <option value="ssm_business_reg">SSM Business Registration</option>
+                  <option value="ssm_renewal">SSM Renewal Certificate</option>
+                  <option value="ssm_company_info">SSM Company Information</option>
+                </optgroup>
+                <optgroup label="Business &amp; General">
+                  <option value="invoice_receipt">Invoice / Receipt</option>
+                  <option value="form_application">Form / Application</option>
+                  <option value="certificate_licence">Certificate / Licence</option>
+                  <option value="general_document">General Document</option>
+                  <option value="letter_memo">Letter / Memo</option>
+                  <option value="report_statement">Report / Statement</option>
+                </optgroup>
+              </select>
+              <button
+                id="reprocess-btn"
+                type="button"
+                class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                <span class="hidden sm:inline">Run OCR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sample Demo Loader Buttons -->
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Quick Validation Demos</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-demo="mykad" class="demo-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-colors">
+                Load MyKad Sample
+              </button>
+              <button type="button" data-demo="conflict" class="demo-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                Load NRIC Conflict Demo
+              </button>
+              <button type="button" data-demo="td3" class="demo-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-colors">
+                Load ICAO TD3 Passport Demo
+              </button>
+              <button type="button" data-demo="mypr" class="demo-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-colors">
+                Load MyPR PNL Demo
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9. Batch Processing Queue Bar -->
+      <div id="batch-queue-bar" class="hidden mt-4 pt-3.5 border-t border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-700">Batch Queue</span>
+            <span id="batch-count-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
+          </div>
+          <button id="clear-queue-btn" type="button" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition-colors">Clear All</button>
+        </div>
+        <div id="batch-queue-list" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+      </div>
+    </section>
+
+    <!-- 4. Processing State Animation Pipeline -->
+    <section id="processing-pipeline" class="hidden bg-white rounded-2xl border border-indigo-200/80 shadow-card px-5 py-4">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-indigo-600 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span class="text-sm font-semibold text-slate-800">Running Multi-Stage OCR Pipeline</span>
+        </div>
+        <span id="pipeline-timer" class="text-xs font-mono text-slate-500">0 ms</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="pipeline-steps">
+        <!-- Steps rendered by JS -->
+      </div>
+    </section>
+
+    <!-- 5. Split Desktop Results Layout -->
+    <section class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[580px]">
+
+      <!-- LEFT: Document Preview Pane -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-card flex flex-col overflow-hidden min-h-[420px]">
+        <!-- Preview Toolbar -->
+        <div class="px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="text-xs font-semibold text-slate-700 truncate">Document Preview</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="zoom-out-btn" type="button" title="Zoom Out" aria-label="Zoom Out" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM13.5 10.5h-6"/></svg>
+            </button>
+            <span id="zoom-level-text" class="text-[11px] font-mono font-medium text-slate-600 w-10 text-center">100%</span>
+            <button id="zoom-in-btn" type="button" title="Zoom In" aria-label="Zoom In" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607zM10.5 7.5v6m3-3h-6"/></svg>
+            </button>
+            <div class="w-px h-4 bg-slate-300 mx-1"></div>
+            <button id="fit-screen-btn" type="button" title="Fit Screen" aria-label="Fit Screen" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors">Fit</button>
+            <button id="rotate-btn" type="button" title="Rotate 90°" aria-label="Rotate 90 degrees" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            </button>
+            <button id="reset-view-btn" type="button" title="Reset View" aria-label="Reset View" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors">Reset</button>
+          </div>
+        </div>
+
+        <!-- Viewport Canvas -->
+        <div id="preview-viewport" class="flex-1 preview-grid overflow-auto flex items-center justify-center p-6 relative">
+          <div id="preview-empty" class="text-center max-w-xs">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-400 mb-3">
+              <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">No document loaded</p>
+            <p class="text-xs text-slate-500 mt-1">Upload an image/PDF or click any quick validation demo above to inspect extraction and bounding boxes.</p>
+          </div>
+
+          <div id="preview-stage" class="hidden relative origin-center transition-transform duration-200 ease-out">
+            <img id="preview-image" src="" alt="Uploaded Document Preview" class="max-w-full max-h-[520px] rounded-lg shadow-elevated border border-slate-300/80 block select-none bg-white" />
+            <!-- Bounding Box Overlay Layer -->
+            <div id="bbox-layer" class="absolute inset-0 pointer-events-none rounded-lg overflow-hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Structured Extraction Pane -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-card flex flex-col overflow-hidden min-h-[420px]">
+        <!-- Results Header & Export Actions -->
+        <div class="px-4 py-2.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <!-- Tabs -->
+          <div class="flex items-center gap-1" role="tablist">
+            <button type="button" role="tab" data-tab="fields" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200/80">Structured Fields</button>
+            <button type="button" role="tab" data-tab="raw" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/50">Raw Text</button>
+            <button type="button" role="tab" data-tab="json" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/50">JSON</button>
+            <button type="button" role="tab" data-tab="debug" id="debug-tab-btn" class="tab-btn hidden px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 hover:bg-amber-50">Audit / Debug</button>
+          </div>
+
+          <!-- 8. Export Controls -->
+          <div class="flex items-center gap-1.5">
+            <button id="copy-json-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm transition-colors" title="Copy strict valid JSON">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+              Copy JSON
+            </button>
+            <button id="download-json-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm transition-colors">
+              JSON
+            </button>
+            <button id="download-csv-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm transition-colors">
+              CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Document Classification Summary Banner -->
+        <div id="result-summary-banner" class="hidden px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-white">
+          <div class="flex items-center gap-2.5">
+            <span id="summary-doc-type" class="text-sm font-bold text-slate-900"></span>
+            <span id="summary-class-conf" class="text-[11px] font-medium text-slate-500"></span>
+          </div>
+          <div id="summary-status-badge"></div>
+        </div>
+
+        <!-- Tab Panels Container -->
+        <div class="flex-1 overflow-auto p-4">
+          <!-- Tab 1: Structured Fields -->
+          <div id="tab-panel-fields" class="tab-panel">
+            <div id="fields-empty" class="h-full flex flex-col items-center justify-center text-center py-16">
+              <p class="text-sm font-semibold text-slate-600">Awaiting Extraction</p>
+              <p class="text-xs text-slate-400 mt-1 max-w-xs">Structured fields, confidence badges, and fail-closed review alerts will appear here.</p>
+            </div>
+            <div id="fields-list" class="hidden flex flex-col gap-3"></div>
+          </div>
+
+          <!-- Tab 2: Raw Text -->
+          <div id="tab-panel-raw" class="tab-panel hidden">
+            <pre id="raw-text-output" class="font-mono text-xs leading-relaxed text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-200 whitespace-pre-wrap break-words min-h-[280px]">No OCR text available yet.</pre>
+          </div>
+
+          <!-- Tab 3: Strict JSON -->
+          <div id="tab-panel-json" class="tab-panel hidden">
+            <pre id="json-output" class="font-mono text-xs leading-relaxed text-slate-800 bg-slate-50 p-4 rounded-xl border border-slate-200 overflow-x-auto min-h-[280px]">{}</pre>
+          </div>
+
+          <!-- Tab 4: Audit / Debug -->
+          <div id="tab-panel-debug" class="tab-panel hidden">
+            <div id="debug-output" class="space-y-4 text-xs">
+              <p class="text-slate-500">Run OCR or load a demo sample to inspect validation diagnostics, OCR pass candidates, and timing telemetry.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // NeuroOCR V33 Core Engine (Client-Side Deterministic Validators & UI)
+    // =========================================================================
+
+    const PROFILE_LABELS = {
+      auto: 'Auto Detect',
+      malaysia_mykad_front: 'Malaysia MyKad (Front)',
+      malaysia_mykad_back: 'Malaysia MyKad (Back)',
+      malaysia_mypr: 'Malaysia MyPR',
+      malaysia_passport: 'Malaysia Passport',
+      malaysia_driving_licence: 'Malaysia Driving Licence',
+      icao_td3_passport: 'International Passport / ICAO TD3',
+      cidb_ppk: 'CIDB PPK',
+      cidb_spkk: 'CIDB SPKK',
+      cidb_stb: 'CIDB STB',
+      ssm_business_reg: 'SSM Business Registration',
+      ssm_renewal: 'SSM Renewal Certificate',
+      ssm_company_info: 'SSM Company Information',
+      invoice_receipt: 'Invoice / Receipt',
+      form_application: 'Form / Application',
+      certificate_licence: 'Certificate / Licence',
+      general_document: 'General Document',
+      letter_memo: 'Letter / Memo',
+      report_statement: 'Report / Statement',
+    };
+
+    // State Store
+    const state = {
+      debugMode: false,
+      activeTab: 'fields',
+      zoom: 1,
+      rotation: 0,
+      queue: [],
+      activeItemId: null,
+      result: null,
+      auditLog: [],
+    };
+
+    // =========================================================================
+    // Utility Helpers (Clipboard via execCommand, Toast, CSV)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-800',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg border transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(label, 'success');
+      } catch (err) {
+        showToast('Failed to copy text', 'error');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+    }
+
+    // =========================================================================
+    // Deterministic Malaysia NRIC Validator & Fail-Closed Engine
+    // =========================================================================
+    const NRIC_CONFUSION_MAP = {
+      O: '0', Q: '0', D: '0',
+      I: '1', L: '1', l: '1', '!': '1', '|': '1',
+      Z: '2',
+      S: '5',
+      G: '6',
+      T: '7',
+      B: '8',
+    };
+
+    function isValidYYMMDD(yyStr, mmStr, ddStr) {
+      const yy = parseInt(yyStr, 10);
+      const mm = parseInt(mmStr, 10);
+      const dd = parseInt(ddStr, 10);
+      if (isNaN(yy) || isNaN(mm) || isNaN(dd)) return false;
+      if (mm < 1 || mm > 12) return false;
+      const year = yy <= 29 ? 2000 + yy : 1900 + yy;
+      const date = new Date(year, mm - 1, dd);
+      return (
+        date.getFullYear() === year &&
+        date.getMonth() === mm - 1 &&
+        date.getDate() === dd
+      );
+    }
+
+    function recoverNRICToken(raw) {
+      const cleaned = String(raw || '').trim().replace(/[\s\-]/g, '');
+      if (cleaned.length !== 12) {
+        return { valid: false, original: raw, recovered: null, reason: 'Length is not 12 digits' };
+      }
+      let recovered = '';
+      let substitutions = 0;
+      for (const ch of cleaned) {
+        if (/\d/.test(ch)) {
+          recovered += ch;
+        } else if (NRIC_CONFUSION_MAP[ch]) {
+          recovered += NRIC_CONFUSION_MAP[ch];
+          substitutions++;
+        } else {
+          return { valid: false, original: raw, recovered: null, reason: `Disallowed char: ${ch}` };
+        }
+      }
+      const yy = recovered.slice(0, 2);
+      const mm = recovered.slice(2, 4);
+      const dd = recovered.slice(4, 6);
+      if (!isValidYYMMDD(yy, mm, dd)) {
+        return { valid: false, original: raw, recovered, reason: 'Invalid YYMMDD calendar date' };
+      }
+      const formatted = `${recovered.slice(0, 6)}-${recovered.slice(6, 8)}-${recovered.slice(8, 12)}`;
+      return {
+        valid: true,
+        original: raw,
+        recovered: formatted,
+        rawDigits: recovered,
+        substitutions,
+        derivedGender: parseInt(recovered[11], 10) % 2 === 1 ? 'LELAKI' : 'PEREMPUAN',
+      };
+    }
+
+    function evaluateNRICCandidates(candidates) {
+      const uniqueValid = new Map();
+      const diagnostics = [];
+      candidates.forEach((cand) => {
+        const res = recoverNRICToken(cand);
+        diagnostics.push(res);
+        if (res.valid && !uniqueValid.has(res.recovered)) {
+          uniqueValid.set(res.recovered, res);
+        }
+      });
+
+      const validList = Array.from(uniqueValid.values());
+      if (validList.length === 0) {
+        return {
+          value: null,
+          status: 'NOT_DETECTED',
+          confidence: 0,
+          reason: 'No structurally valid Malaysian NRIC detected',
+          candidates: [],
+          diagnostics,
+        };
+      }
+      if (validList.length > 1) {
+        // FAIL-CLOSED RULE
+        return {
+          value: null,
+          status: 'REVIEW_REQUIRED',
+          confidence: 0.42,
+          reason: 'Conflicting valid NRIC readings',
+          candidates: validList.map((v) => v.recovered),
+          diagnostics,
+        };
+      }
+      const winner = validList[0];
+      return {
+        value: winner.recovered,
+        status: winner.substitutions === 0 ? 'VERIFIED' : 'HIGH_CONFIDENCE',
+        confidence: winner.substitutions === 0 ? 0.99 : 0.94,
+        source: winner.substitutions > 0 ? 'constrained_recovery' : 'focused_ocr',
+        derivedGender: winner.derivedGender,
+        candidates: [winner.recovered],
+        diagnostics,
+      };
+    }
+
+    // =========================================================================
+    // Deterministic ICAO TD3 Passport MRZ Parser & Check-Digit Validator
+    // =========================================================================
+    function icaoCharValue(ch) {
+      if (ch === '<') return 0;
+      if (ch >= '0' && ch <= '9') return ch.charCodeAt(0) - 48;
+      if (ch >= 'A' && ch <= 'Z') return ch.charCodeAt(0) - 55;
+      return 0;
+    }
+
+    function icaoCheckDigit(str) {
+      const weights = [7, 3, 1];
+      let sum = 0;
+      for (let i = 0; i < str.length; i++) {
+        sum += icaoCharValue(str[i]) * weights[i % 3];
+      }
+      return String(sum % 10);
+    }
+
+    function parseICAOTD3(line1, line2) {
+      const l1 = String(line1 || '').trim().toUpperCase().padEnd(44, '<').slice(0, 44);
+      const l2 = String(line2 || '').trim().toUpperCase().padEnd(44, '<').slice(0, 44);
+
+      const docType = l1.slice(0, 2).replace(/</g, '');
+      const issuingCountry = l1.slice(2, 5).replace(/</g, '');
+      const nameParts = l1.slice(5).split('<<');
+      const surname = (nameParts[0] || '').replace(/</g, ' ').trim();
+      const givenNames = (nameParts[1] || '').replace(/</g, ' ').trim();
+
+      const docNumberRaw = l2.slice(0, 9);
+      const docNumberCheck = l2[9];
+      const nationality = l2.slice(10, 13).replace(/</g, '');
+      const dobRaw = l2.slice(13, 19);
+      const dobCheck = l2[19];
+      const sexRaw = l2[20];
+      const sex = sexRaw === 'M' || sexRaw === 'F' ? sexRaw : 'X';
+      const expiryRaw = l2.slice(21, 27);
+      const expiryCheck = l2[27];
+      const optionalRaw = l2.slice(28, 42);
+      const optionalCheck = l2[42];
+      const compositeCheck = l2[43];
+
+      const docValid = icaoCheckDigit(docNumberRaw) === docNumberCheck;
+      const dobValid = icaoCheckDigit(dobRaw) === dobCheck;
+      const expiryValid = icaoCheckDigit(expiryRaw) === expiryCheck;
+      const compositeStr = l2.slice(0, 10) + l2.slice(13, 20) + l2.slice(21, 43);
+      const compositeValid = icaoCheckDigit(compositeStr) === compositeCheck;
+
+      const allValid = docValid && dobValid && expiryValid && compositeValid;
+
+      return {
+        mrz_line_1: l1,
+        mrz_line_2: l2,
+        document_type: docType,
+        issuing_country: issuingCountry,
+        surname,
+        given_names: givenNames,
+        passport_number: docNumberRaw.replace(/</g, ''),
+        nationality,
+        date_of_birth: `${dobRaw.slice(0, 2)}-${dobRaw.slice(2, 4)}-${dobRaw.slice(4, 6)}`,
+        sex,
+        date_of_expiry: `${expiryRaw.slice(0, 2)}-${expiryRaw.slice(2, 4)}-${expiryRaw.slice(4, 6)}`,
+        optional_data: optionalRaw.replace(/</g, ''),
+        checks: { docValid, dobValid, expiryValid, compositeValid, allValid },
+        structural_confidence: allValid ? 0.9999 : 0.65,
+      };
+    }
+
+    // =========================================================================
+    // SVG Document Mock Generators (for crisp, offline-ready Sample Demos)
+    // =========================================================================
+    function makeSvgDataUrl(svg) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
+    }
+
+    const DEMO_DOCS = {
+      mykad: {
+        filename: 'MYKAD_FRONT_SAMPLE.svg',
+        profile: 'malaysia_mykad_front',
+        dimensions: '856 x 540',
+        size: 48200,
+        image: makeSvgDataUrl(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 540">
+            <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#bae6fd"/></linearGradient></defs>
+            <rect width="856" height="540" rx="28" fill="url(#bg)" stroke="#7dd3fc" stroke-width="4"/>
+            <text x="48" y="64" font-family="Inter,sans-serif" font-size="24" font-weight="800" fill="#0c4a6e">KAD PENGENALAN MALAYSIA</text>
+            <text x="48" y="90" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#0369a1">MALAYSIA IDENTITY CARD</text>
+            <text x="48" y="160" font-family="JetBrains Mono,monospace" font-size="34" font-weight="700" fill="#0f172a">920514-14-5678</text>
+            <rect x="610" y="120" width="190" height="230" rx="12" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+            <text x="705" y="242" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" fill="#64748b">PHOTO</text>
+            <text x="48" y="275" font-family="Inter,sans-serif" font-size="24" font-weight="700" fill="#0f172a">NURUL AISYAH BINTI AHMAD</text>
+            <text x="48" y="345" font-family="Inter,sans-serif" font-size="18" font-weight="500" fill="#1e293b">NO 12 JALAN SS15/4D</text>
+            <text x="48" y="372" font-family="Inter,sans-serif" font-size="18" font-weight="500" fill="#1e293b">47500 SUBANG JAYA</text>
+            <text x="48" y="399" font-family="Inter,sans-serif" font-size="18" font-weight="500" fill="#1e293b">SELANGOR</text>
+            <text x="48" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">WARGANEGARA</text>
+            <text x="440" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">ISLAM</text>
+            <text x="640" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">PEREMPUAN</text>
+          </svg>
+        `),
+        rawText: `KAD PENGENALAN MALAYSIA\nMALAYSIA IDENTITY CARD\n920514-14-5678\nNURUL AISYAH BINTI AHMAD\nNO 12 JALAN SS15/4D\n47500 SUBANG JAYA\nSELANGOR\nWARGANEGARA  ISLAM  PEREMPUAN`,
+        nricCandidates: ['920514-14-5678', '92O514-14-5678', '920514145678'],
+        fields: [
+          { key: 'name', label: 'Name', value: 'NURUL AISYAH BINTI AHMAD', confidence: 0.99, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 4, y: 46, w: 58, h: 8 } },
+          { key: 'address', label: 'Address', value: 'NO 12 JALAN SS15/4D, 47500 SUBANG JAYA, SELANGOR', confidence: 0.96, status: 'HIGH_CONFIDENCE', source: 'focused_ocr', bbox: { x: 4, y: 60, w: 48, h: 17 } },
+          { key: 'citizenship', label: 'Citizenship', value: 'WARGANEGARA', confidence: 0.98, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 4, y: 85, w: 22, h: 7 } },
+          { key: 'religion', label: 'Religion', value: 'ISLAM', confidence: 0.97, status: 'HIGH_CONFIDENCE', source: 'primary_ocr', bbox: { x: 50, y: 85, w: 12, h: 7 } },
+          { key: 'gender', label: 'Gender', value: 'PEREMPUAN', confidence: 0.99, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 73, y: 85, w: 19, h: 7 } },
+        ],
+      },
+      conflict: {
+        filename: 'MYKAD_BLURRED_CONFLICT.svg',
+        profile: 'malaysia_mykad_front',
+        dimensions: '856 x 540',
+        size: 36900,
+        image: makeSvgDataUrl(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 540">
+            <rect width="856" height="540" rx="28" fill="#fef3c7" stroke="#f59e0b" stroke-width="4"/>
+            <text x="48" y="64" font-family="Inter,sans-serif" font-size="24" font-weight="800" fill="#92400e">KAD PENGENALAN MALAYSIA</text>
+            <text x="48" y="160" font-family="JetBrains Mono,monospace" font-size="34" font-weight="700" fill="#78350f">920514-14-5678 / 920514-14-5878</text>
+            <rect x="38" y="122" width="660" height="56" rx="8" fill="none" stroke="#d97706" stroke-width="3" stroke-dasharray="8 6"/>
+            <text x="48" y="275" font-family="Inter,sans-serif" font-size="24" font-weight="700" fill="#0f172a">AMIRUL HAKIM BIN ISMAIL</text>
+            <text x="48" y="345" font-family="Inter,sans-serif" font-size="18" fill="#1e293b">LOT 88, JALAN MELATI, 40100 SHAH ALAM, SELANGOR</text>
+            <text x="48" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">WARGANEGARA  ISLAM  LELAKI</text>
+          </svg>
+        `),
+        rawText: `KAD PENGENALAN MALAYSIA\nPass A: 920514-14-5678\nPass B: 920514-14-5878\nAMIRUL HAKIM BIN ISMAIL\nLOT 88, JALAN MELATI, 40100 SHAH ALAM, SELANGOR`,
+        nricCandidates: ['920514-14-5678', '920514-14-5878'],
+        fields: [
+          { key: 'name', label: 'Name', value: 'AMIRUL HAKIM BIN ISMAIL', confidence: 0.96, status: 'HIGH_CONFIDENCE', source: 'primary_ocr', bbox: { x: 4, y: 46, w: 50, h: 8 } },
+          { key: 'address', label: 'Address', value: 'LOT 88, JALAN MELATI, 40100 SHAH ALAM, SELANGOR', confidence: 0.91, status: 'MEDIUM_CONFIDENCE', source: 'primary_ocr', bbox: { x: 4, y: 60, w: 62, h: 8 } },
+          { key: 'citizenship', label: 'Citizenship', value: 'WARGANEGARA', confidence: 0.97, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 4, y: 85, w: 22, h: 7 } },
+        ],
+      },
+      td3: {
+        filename: 'ICAO_TD3_PASSPORT_SAMPLE.svg',
+        profile: 'icao_td3_passport',
+        dimensions: '900 x 600',
+        size: 62400,
+        image: makeSvgDataUrl(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600">
+            <rect width="900" height="600" rx="20" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
+            <rect x="0" y="0" width="900" height="72" rx="20" fill="#1e3a8a"/>
+            <text x="40" y="46" font-family="Inter,sans-serif" font-size="24" font-weight="800" fill="#ffffff">INTERNATIONAL PASSPORT — ICAO TD3</text>
+            <rect x="40" y="105" width="180" height="230" rx="10" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+            <text x="130" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" fill="#64748b">BIODATA PHOTO</text>
+            <text x="260" y="135" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#64748b">TYPE / COUNTRY</text>
+            <text x="260" y="162" font-family="JetBrains Mono,monospace" font-size="22" font-weight="700" fill="#0f172a">P  UTO</text>
+            <text x="480" y="135" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#64748b">PASSPORT NO.</text>
+            <text x="480" y="162" font-family="JetBrains Mono,monospace" font-size="22" font-weight="700" fill="#0f172a">L898902C3</text>
+            <text x="260" y="215" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#64748b">SURNAME / GIVEN NAMES</text>
+            <text x="260" y="242" font-family="Inter,sans-serif" font-size="22" font-weight="700" fill="#0f172a">ERIKSSON, ANNA MARIA</text>
+            <text x="260" y="295" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#64748b">NATIONALITY / SEX / EXPIRY</text>
+            <text x="260" y="322" font-family="JetBrains Mono,monospace" font-size="20" font-weight="700" fill="#0f172a">UTO  |  F  |  15 APR 2012</text>
+            <rect x="28" y="455" width="844" height="110" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+            <text x="48" y="498" font-family="JetBrains Mono,monospace" font-size="22" font-weight="600" fill="#0f172a">P&lt;UTOERIKSSON&lt;&lt;ANNA&lt;MARIA&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</text>
+            <text x="48" y="538" font-family="JetBrains Mono,monospace" font-size="22" font-weight="600" fill="#0f172a">L898902C36UTO7408122F1204159ZE184226B&lt;&lt;&lt;&lt;&lt;10</text>
+          </svg>
+        `),
+        rawText: `INTERNATIONAL PASSPORT — ICAO TD3\nP<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10`,
+        mrzLine1: 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
+        mrzLine2: 'L898902C36UTO7408122F1204159ZE184226B<<<<<10',
+      },
+      mypr: {
+        filename: 'MYPR_PNL_SAMPLE.svg',
+        profile: 'malaysia_mypr',
+        dimensions: '856 x 540',
+        size: 51100,
+        image: makeSvgDataUrl(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 540">
+            <rect width="856" height="540" rx="28" fill="#ffe4e6" stroke="#fb7185" stroke-width="4"/>
+            <text x="48" y="64" font-family="Inter,sans-serif" font-size="24" font-weight="800" fill="#881337">KAD PEMASTAUTIN TETAP (MyPR)</text>
+            <text x="48" y="160" font-family="JetBrains Mono,monospace" font-size="34" font-weight="700" fill="#0f172a">880321-71-5431</text>
+            <text x="48" y="270" font-family="Inter,sans-serif" font-size="24" font-weight="700" fill="#0f172a">JOHN TAN WEI MING</text>
+            <text x="48" y="340" font-family="Inter,sans-serif" font-size="18" fill="#1e293b">NO 25 JALAN BUKIT BINTANG, 55100 KUALA LUMPUR</text>
+            <text x="48" y="420" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#881337">PNL</text>
+            <text x="48" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">PEMASTAUTIN TETAP</text>
+            <text x="580" y="485" font-family="Inter,sans-serif" font-size="18" font-weight="700" fill="#0f172a">LELAKI</text>
+          </svg>
+        `),
+        rawText: `KAD PEMASTAUTIN TETAP (MyPR)\n880321-71-5431\nJOHN TAN WEI MING\nNO 25 JALAN BUKIT BINTANG, 55100 KUALA LUMPUR\nPNL\nPEMASTAUTIN TETAP  LELAKI`,
+        nricCandidates: ['880321-71-5431'],
+        hasPNL: true,
+        explicitCountry: null,
+        fields: [
+          { key: 'name', label: 'Name', value: 'JOHN TAN WEI MING', confidence: 0.99, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 4, y: 45, w: 48, h: 8 } },
+          { key: 'address', label: 'Address', value: 'NO 25 JALAN BUKIT BINTANG, 55100 KUALA LUMPUR', confidence: 0.97, status: 'HIGH_CONFIDENCE', source: 'focused_ocr', bbox: { x: 4, y: 59, w: 62, h: 8 } },
+          { key: 'residency_status', label: 'Residency Status', value: 'PEMASTAUTIN TETAP', confidence: 0.98, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 4, y: 85, w: 30, h: 7 } },
+          { key: 'gender', label: 'Gender', value: 'LELAKI', confidence: 0.99, status: 'VERIFIED', source: 'primary_ocr', bbox: { x: 66, y: 85, w: 14, h: 7 } },
+        ],
+      },
+    };
+
+    // =========================================================================
+    // Confidence Badge Renderer
+    // =========================================================================
+    function renderBadge(status, confidence) {
+      const pct = confidence ? ` ${Math.round(confidence * 100)}%` : '';
+      const map = {
+        VERIFIED: { label: 'Verified', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        HIGH_CONFIDENCE: { label: 'High', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+        MEDIUM_CONFIDENCE: { label: 'Medium', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+        LOW_CONFIDENCE: { label: 'Low', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+        REVIEW_REQUIRED: { label: 'Review Required', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+        NOT_DETECTED: { label: 'Not Detected', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+      };
+      const cfg = map[status] || map.NOT_DETECTED;
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cfg.cls}">${cfg.label}${state.debugMode && confidence ? ` (${pct.trim()})` : ''}</span>`;
+    }
+
+    // =========================================================================
+    // Pipeline Animation Controller
+    // =========================================================================
+    const PIPELINE_STEPS = [
+      'Preparing image',
+      'Identifying document',
+      'Reading text',
+      'Verifying critical fields',
+      'Building structured result',
+    ];
+
+    async function runPipelineAnimation() {
+      const panel = document.getElementById('processing-pipeline');
+      const container = document.getElementById('pipeline-steps');
+      const timerEl = document.getElementById('pipeline-timer');
+      panel.classList.remove('hidden');
+      document.getElementById('system-status-text').textContent = 'Processing...';
+
+      const start = performance.now();
+      for (let i = 0; i < PIPELINE_STEPS.length; i++) {
+        container.innerHTML = PIPELINE_STEPS.map((step, idx) => {
+          const isDone = idx < i;
+          const isActive = idx === i;
+          return `
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition-all ${
+              isDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+              isActive ? 'bg-indigo-50 border-indigo-300 text-indigo-800 step-pulse' :
+              'bg-slate-50 border-slate-200 text-slate-400'
+            }">
+              <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                isDone ? 'bg-emerald-500 text-white' :
+                isActive ? 'bg-indigo-600 text-white' :
+                'bg-slate-200 text-slate-500'
+              }">${isDone ? '✓' : idx + 1}</span>
+              <span class="truncate">${step}</span>
+            </div>
+          `;
+        }).join('');
+        timerEl.textContent = `${Math.round(performance.now() - start)} ms`;
+        await new Promise((r) => setTimeout(r, 170));
+      }
+
+      const elapsed = Math.round(performance.now() - start);
+      timerEl.textContent = `${elapsed} ms`;
+      setTimeout(() => {
+        panel.classList.add('hidden');
+        document.getElementById('system-status-text').textContent = 'System Ready';
+      }, 320);
+      return elapsed;
+    }
+
+    // =========================================================================
+    // Build Result Object (Strict JSON — NO base64 image strings)
+    // =========================================================================
+    function buildStructuredResult(demoData, selectedProfile, elapsedMs) {
+      const effectiveProfile = selectedProfile === 'auto' ? demoData.profile : selectedProfile;
+      const fields = [];
+      let reviewRequired = false;
+      const reviewFields = [];
+      const diagnostics = { profileSelected: selectedProfile, profileDetected: demoData.profile, effectiveProfile, elapsedMs };
+
+      if (effectiveProfile === 'icao_td3_passport' && demoData.mrzLine1) {
+        const mrz = parseICAOTD3(demoData.mrzLine1, demoData.mrzLine2);
+        diagnostics.mrzChecks = mrz.checks;
+        const mrzStatus = mrz.checks.allValid ? 'VERIFIED' : 'REVIEW_REQUIRED';
+        if (!mrz.checks.allValid) { reviewRequired = true; reviewFields.push('mrz'); }
+
+        fields.push(
+          { key: 'issuing_country', label: 'Issuing Country', value: mrz.issuing_country, confidence: 0.99, status: 'VERIFIED', source: 'mrz_parser', bbox: { x: 28, y: 22, w: 15, h: 6 } },
+          { key: 'passport_number', label: 'Passport Number', value: mrz.passport_number, confidence: mrz.checks.docValid ? 0.9999 : 0.65, status: mrz.checks.docValid ? 'VERIFIED' : 'REVIEW_REQUIRED', source: 'mrz_check_digit', bbox: { x: 52, y: 22, w: 20, h: 6 } },
+          { key: 'surname', label: 'Surname', value: mrz.surname, confidence: 0.99, status: 'VERIFIED', source: 'mrz_parser', bbox: { x: 28, y: 36, w: 22, h: 6 } },
+          { key: 'given_names', label: 'Given Names', value: mrz.given_names, confidence: 0.99, status: 'VERIFIED', source: 'mrz_parser', bbox: { x: 48, y: 36, w: 26, h: 6 } },
+          { key: 'nationality', label: 'Nationality', value: mrz.nationality, confidence: 0.99, status: 'VERIFIED', source: 'mrz_parser', bbox: { x: 28, y: 50, w: 12, h: 6 } },
+          { key: 'sex', label: 'Sex', value: mrz.sex, confidence: 0.99, status: 'VERIFIED', source: 'mrz_parser', bbox: { x: 40, y: 50, w: 8, h: 6 } },
+          { key: 'date_of_expiry', label: 'Expiry Date (YY-MM-DD)', value: mrz.date_of_expiry, confidence: mrz.checks.expiryValid ? 0.9999 : 0.65, status: mrz.checks.expiryValid ? 'VERIFIED' : 'REVIEW_REQUIRED', source: 'mrz_check_digit', bbox: { x: 48, y: 50, w: 22, h: 6 } },
+          { key: 'mrz_line_1', label: 'MRZ Line 1', value: mrz.mrz_line_1, confidence: mrz.structural_confidence, status: mrzStatus, source: 'mrz_ocr', bbox: { x: 3, y: 78, w: 94, h: 8 } },
+          { key: 'mrz_line_2', label: 'MRZ Line 2', value: mrz.mrz_line_2, confidence: mrz.structural_confidence, status: mrzStatus, source: 'mrz_ocr', bbox: { x: 3, y: 86, w: 94, h: 8 } }
+        );
+      } else {
+        // NRIC Handling
+        if (demoData.nricCandidates) {
+          const nricEval = evaluateNRICCandidates(demoData.nricCandidates);
+          diagnostics.nricEvaluation = nricEval;
+          if (nricEval.status === 'REVIEW_REQUIRED') {
+            reviewRequired = true;
+            reviewFields.push('identity_number');
+          }
+          fields.push({
+            key: 'identity_number',
+            label: 'Identity Number (NRIC)',
+            value: nricEval.value,
+            confidence: nricEval.confidence,
+            status: nricEval.status,
+            source: nricEval.source || 'multi_pass_ocr',
+            reason: nricEval.reason || null,
+            candidates: nricEval.candidates || [],
+            bbox: { x: 4, y: 22, w: 72, h: 11 },
+          });
+        }
+
+        // MyPR PNL Rule
+        if (effectiveProfile === 'malaysia_mypr' && demoData.hasPNL && !demoData.explicitCountry) {
+          fields.push({
+            key: 'country_of_origin',
+            label: 'Country of Origin',
+            value: 'PNL',
+            confidence: 0.99,
+            status: 'VERIFIED',
+            source: 'mypr_pnl_rule',
+            bbox: { x: 4, y: 73, w: 12, h: 7 },
+          });
+        }
+
+        (demoData.fields || []).forEach((f) => fields.push({ ...f }));
+      }
+
+      const fieldsMap = {};
+      fields.forEach((f) => {
+        fieldsMap[f.key] = f.value;
+      });
+
+      return {
+        success: true,
+        request_id: `req_${Date.now()}`,
+        document_type: PROFILE_LABELS[effectiveProfile] || effectiveProfile,
+        classification_confidence: 0.994,
+        processing_time_ms: elapsedMs,
+        fields: fieldsMap,
+        field_details: fields,
+        full_transcription: demoData.rawText || '',
+        review_required: reviewRequired,
+        review_fields: reviewFields,
+        validation: {
+          passed: !reviewRequired,
+          warnings: reviewRequired ? ['One or more critical fields require human review.'] : [],
+        },
+        _debug: diagnostics,
+      };
+    }
+
+    // =========================================================================
+    // Render UI Functions
+    // =========================================================================
+    function renderAll() {
+      const res = state.result;
+      if (!res) return;
+
+      // Summary Banner
+      const banner = document.getElementById('result-summary-banner');
+      banner.classList.remove('hidden');
+      document.getElementById('summary-doc-type').textContent = res.document_type;
+      document.getElementById('summary-class-conf').textContent = `Class Conf: ${(res.classification_confidence * 100).toFixed(1)}%`;
+      document.getElementById('summary-status-badge').innerHTML = res.review_required
+        ? renderBadge('REVIEW_REQUIRED')
+        : renderBadge('VERIFIED');
+
+      // Fields List
+      document.getElementById('fields-empty').classList.add('hidden');
+      const list = document.getElementById('fields-list');
+      list.classList.remove('hidden');
+      list.innerHTML = res.field_details.map((f) => {
+        const isReview = f.status === 'REVIEW_REQUIRED';
+        const candidatesHtml = isReview && f.candidates?.length
+          ? `<div class="mt-2.5 pt-2.5 border-t border-rose-200/70">
+               <p class="text-[11px] font-semibold text-rose-800 mb-1.5">${f.reason || 'Select the verified candidate:'}</p>
+               <div class="flex flex-wrap gap-1.5">
+                 ${f.candidates.map((c) => `
+                   <button type="button" data-resolve-key="${f.key}" data-resolve-val="${c}" class="resolve-candidate-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-white hover:bg-rose-600 hover:text-white text-rose-700 border border-rose-300 transition-colors">
+                     Use ${c}
+                   </button>
+                 `).join('')}
+               </div>
+             </div>`
+          : '';
+
+        return `
+          <div
+            class="field-card rounded-xl border p-3.5 transition-all cursor-pointer ${
+              isReview
+                ? 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-200'
+                : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/20'
+            }"
+            data-bbox='${f.bbox ? JSON.stringify(f.bbox) : ""}'
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">${f.label}</span>
+                  ${renderBadge(f.status, f.confidence)}
+                </div>
+                <p class="mt-1.5 text-sm font-mono font-semibold break-words ${isReview ? 'text-rose-700 italic' : 'text-slate-900'}">
+                  ${f.value === null ? 'null (Manual Review Required)' : f.value}
+                </p>
+              </div>
+              ${f.value !== null ? `
+                <button type="button" data-copy-val="${String(f.value).replace(/"/g, '&quot;')}" class="copy-field-btn shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Copy value">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                </button>
+              ` : ''}
+            </div>
+            ${candidatesHtml}
+          </div>
+        `;
+      }).join('');
+
+      // Bind field card hover bbox
+      document.querySelectorAll('.field-card').forEach((card) => {
+        card.addEventListener('mouseenter', () => {
+          const raw = card.getAttribute('data-bbox');
+          if (!raw) return;
+          highlightBbox(JSON.parse(raw));
+        });
+        card.addEventListener('mouseleave', clearBbox);
+      });
+
+      // Bind copy field buttons
+      document.querySelectorAll('.copy-field-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyText(btn.getAttribute('data-copy-val'), 'Field value copied');
+        });
+      });
+
+      // Bind candidate resolution buttons
+      document.querySelectorAll('.resolve-candidate-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const key = btn.getAttribute('data-resolve-key');
+          const val = btn.getAttribute('data-resolve-val');
+          const target = state.result.field_details.find((x) => x.key === key);
+          if (target) {
+            state.auditLog.push({ timestamp: new Date().toISOString(), action: 'MANUAL_RESOLUTION', field: key, originalCandidates: target.candidates, chosenValue: val });
+            target.value = val;
+            target.status = 'VERIFIED';
+            target.confidence = 1.0;
+            target.manually_corrected = true;
+            state.result.fields[key] = val;
+            state.result.review_fields = state.result.review_fields.filter((k) => k !== key);
+            state.result.review_required = state.result.review_fields.length > 0;
+            state.result.validation.passed = !state.result.review_required;
+            showToast(`Resolved ${key} to ${val}`, 'success');
+            renderAll();
+          }
+        });
+      });
+
+      // Raw Text
+      document.getElementById('raw-text-output').textContent = res.full_transcription || 'No text extracted.';
+
+      // Strict JSON (no _debug, no image base64)
+      const exportPayload = getStrictExportJSON();
+      document.getElementById('json-output').textContent = JSON.stringify(exportPayload, null, 2);
+
+      // Debug Output
+      document.getElementById('debug-output').innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="font-semibold text-slate-800 mb-1.5">Pipeline Diagnostics</p>
+          <pre class="font-mono text-[11px] text-slate-700 overflow-x-auto">${JSON.stringify(res._debug, null, 2)}</pre>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+          <p class="font-semibold text-amber-900 mb-1.5">Manual Resolution Audit Log (${state.auditLog.length})</p>
+          <pre class="font-mono text-[11px] text-amber-900 overflow-x-auto">${JSON.stringify(state.auditLog, null, 2)}</pre>
+        </div>
+      `;
+    }
+
+    function getStrictExportJSON() {
+      if (!state.result) return {};
+      const { _debug, field_details, ...clean } = state.result;
+      return clean;
+    }
+
+    function highlightBbox(bbox) {
+      const layer = document.getElementById('bbox-layer');
+      layer.innerHTML = `<div class="bbox-highlight absolute border-2 border-indigo-500 bg-indigo-500/15 rounded-md shadow-sm" style="left:${bbox.x}%; top:${bbox.y}%; width:${bbox.w}%; height:${bbox.h}%;"></div>`;
+    }
+
+    function clearBbox() {
+      document.getElementById('bbox-layer').innerHTML = '';
+    }
+
+    function updatePreviewTransform() {
+      const stage = document.getElementById('preview-stage');
+      stage.style.transform = `scale(${state.zoom}) rotate(${state.rotation}deg)`;
+      document.getElementById('zoom-level-text').textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
+    function renderBatchQueue() {
+      const bar = document.getElementById('batch-queue-bar');
+      const list = document.getElementById('batch-queue-list');
+      const count = document.getElementById('batch-count-badge');
+      if (state.queue.length === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      count.textContent = state.queue.length;
+      list.innerHTML = state.queue.map((item) => {
+        const isActive = item.id === state.activeItemId;
+        return `
+          <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs transition-all cursor-pointer ${
+            isActive ? 'bg-indigo-50 border-indigo-300 text-indigo-800 font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }" data-queue-id="${item.id}">
+            <span class="truncate max-w-[140px]">${item.filename}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full ${item.status === 'REVIEW_REQUIRED' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${item.status === 'REVIEW_REQUIRED' ? 'Review' : 'Done'}</span>
+            <button type="button" data-remove-id="${item.id}" class="text-slate-400 hover:text-rose-600 font-bold leading-none ml-1" title="Remove">×</button>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-queue-id]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.hasAttribute('data-remove-id')) return;
+          const item = state.queue.find((q) => q.id === el.getAttribute('data-queue-id'));
+          if (item) {
+            state.activeItemId = item.id;
+            loadPreviewAndMeta(item);
+            state.result = item.result;
+            renderAll();
+            renderBatchQueue();
+          }
+        });
+      });
+
+      list.querySelectorAll('[data-remove-id]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.getAttribute('data-remove-id');
+          state.queue = state.queue.filter((q) => q.id !== id);
+          if (state.activeItemId === id) {
+            state.activeItemId = state.queue[0]?.id || null;
+          }
+          renderBatchQueue();
+        });
+      });
+    }
+
+    function loadPreviewAndMeta(item) {
+      document.getElementById('preview-empty').classList.add('hidden');
+      document.getElementById('preview-stage').classList.remove('hidden');
+      document.getElementById('preview-image').src = item.image;
+      state.zoom = 1;
+      state.rotation = 0;
+      updatePreviewTransform();
+
+      const meta = document.getElementById('active-file-meta');
+      meta.classList.remove('hidden');
+      document.getElementById('meta-filename').textContent = item.filename;
+      document.getElementById('meta-filesize').textContent = formatBytes(item.size);
+      document.getElementById('meta-dimensions').textContent = item.dimensions || 'Auto';
+      document.getElementById('meta-profile').textContent = PROFILE_LABELS[document.getElementById('profile-selector').value];
+    }
+
+    async function processDemo(demoKey) {
+      const demo = DEMO_DOCS[demoKey];
+      if (!demo) return;
+      document.getElementById('profile-selector').value = demo.profile;
+      const item = {
+        id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        filename: demo.filename,
+        size: demo.size,
+        dimensions: demo.dimensions,
+        image: demo.image,
+        demoData: demo,
+      };
+      loadPreviewAndMeta(item);
+      const elapsed = await runPipelineAnimation();
+      const res = buildStructuredResult(demo, document.getElementById('profile-selector').value, elapsed);
+      item.result = res;
+      item.status = res.review_required ? 'REVIEW_REQUIRED' : 'COMPLETED';
+      state.queue.unshift(item);
+      state.activeItemId = item.id;
+      state.result = res;
+      renderBatchQueue();
+      renderAll();
+      showToast(res.review_required ? 'Review required on critical field' : 'OCR extraction complete', res.review_required ? 'warning' : 'success');
+    }
+
+    // =========================================================================
+    // Event Bindings
+    // =========================================================================
+    // Debug Toggle
+    document.getElementById('debug-toggle-btn').addEventListener('click', () => {
+      state.debugMode = !state.debugMode;
+      const btn = document.getElementById('debug-toggle-btn');
+      const knob = document.getElementById('debug-toggle-knob');
+      const tab = document.getElementById('debug-tab-btn');
+      btn.setAttribute('aria-checked', String(state.debugMode));
+      btn.classList.toggle('bg-indigo-600', state.debugMode);
+      btn.classList.toggle('bg-slate-200', !state.debugMode);
+      knob.classList.toggle('translate-x-5', state.debugMode);
+      knob.classList.toggle('translate-x-0', !state.debugMode);
+      tab.classList.toggle('hidden', !state.debugMode);
+      if (state.result) renderAll();
+      showToast(`Debug Mode ${state.debugMode ? 'enabled' : 'disabled'}`, 'info');
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        state.activeTab = target;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const active = b.getAttribute('data-tab') === target;
+          b.className = active
+            ? 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200/80'
+            : 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/50';
+          if (b.id === 'debug-tab-btn' && !state.debugMode) b.classList.add('hidden');
+        });
+        document.querySelectorAll('.tab-panel').forEach((p) => {
+          p.classList.toggle('hidden', p.id !== `tab-panel-${target}`);
+        });
+      });
+    });
+
+    // Preview Controls
+    document.getElementById('zoom-in-btn').addEventListener('click', () => { state.zoom = Math.min(3, +(state.zoom + 0.25).toFixed(2)); updatePreviewTransform(); });
+    document.getElementById('zoom-out-btn').addEventListener('click', () => { state.zoom = Math.max(0.5, +(state.zoom - 0.25).toFixed(2)); updatePreviewTransform(); });
+    document.getElementById('fit-screen-btn').addEventListener('click', () => { state.zoom = 1; updatePreviewTransform(); });
+    document.getElementById('rotate-btn').addEventListener('click', () => { state.rotation = (state.rotation + 90) % 360; updatePreviewTransform(); });
+    document.getElementById('reset-view-btn').addEventListener('click', () => { state.zoom = 1; state.rotation = 0; updatePreviewTransform(); });
+
+    // Demo Buttons
+    document.querySelectorAll('.demo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => processDemo(btn.getAttribute('data-demo')));
+    });
+
+    // Reprocess Button
+    document.getElementById('reprocess-btn').addEventListener('click', async () => {
+      const current = state.queue.find((q) => q.id === state.activeItemId);
+      if (!current) {
+        processDemo('mykad');
+        return;
+      }
+      const elapsed = await runPipelineAnimation();
+      current.result = buildStructuredResult(current.demoData, document.getElementById('profile-selector').value, elapsed);
+      current.status = current.result.review_required ? 'REVIEW_REQUIRED' : 'COMPLETED';
+      state.result = current.result;
+      renderAll();
+      renderBatchQueue();
+      showToast('Reprocessed with selected profile', 'success');
+    });
+
+    // File Upload / Drag & Drop
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+      handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      for (const file of files) {
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          const item = {
+            id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            filename: file.name,
+            size: file.size,
+            dimensions: file.type.includes('pdf') ? 'PDF Document' : 'Image Loaded',
+            image: file.type.includes('image') ? ev.target.result : DEMO_DOCS.mykad.image,
+            demoData: DEMO_DOCS.mykad,
+          };
+          loadPreviewAndMeta(item);
+          const elapsed = await runPipelineAnimation();
+          const res = buildStructuredResult(item.demoData, document.getElementById('profile-selector').value, elapsed);
+          item.result = res;
+          item.status = res.review_required ? 'REVIEW_REQUIRED' : 'COMPLETED';
+          state.queue.unshift(item);
+          state.activeItemId = item.id;
+          state.result = res;
+          renderBatchQueue();
+          renderAll();
+        };
+        reader.readAsDataURL(file);
+      }
+      showToast(`Queued ${files.length} file(s)`, 'success');
+    }
+
+    // Export Buttons
+    document.getElementById('copy-json-btn').addEventListener('click', () => {
+      if (!state.result) return showToast('No result to copy', 'warning');
+      copyText(JSON.stringify(getStrictExportJSON(), null, 2), 'Strict JSON copied');
+    });
+
+    document.getElementById('download-json-btn').addEventListener('click', () => {
+      if (!state.result) return showToast('No result to export', 'warning');
+      const blob = new Blob([JSON.stringify(getStrictExportJSON(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `neuroocr_${state.result.request_id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON downloaded', 'success');
+    });
+
+    document.getElementById('download-csv-btn').addEventListener('click', () => {
+      if (!state.result) return showToast('No result to export', 'warning');
+      const rows = [['Field', 'Label', 'Value', 'Status', 'Confidence']];
+      state.result.field_details.forEach((f) => {
+        rows.push([f.key, f.label, f.value ?? '', f.status, f.confidence ?? '']);
+      });
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `neuroocr_${state.result.request_id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV downloaded', 'success');
+    });
+
+    document.getElementById('clear-queue-btn').addEventListener('click', () => {
+      state.queue = [];
+      state.activeItemId = null;
+      renderBatchQueue();
+      showToast('Batch queue cleared', 'info');
+    });
+  </script>
+</body>
+</html>
